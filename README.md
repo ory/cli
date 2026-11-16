@@ -1,9 +1,9 @@
-# ORY CLI
+# Ory CLI
 
-[![CI test status](https://github.com/ory/cli/actions/workflows/ci.yaml/badge.svg)](https://github.com/ory/cli/actions/workflows/test.yml)
+[![CI test status](https://github.com/ory/cli/actions/workflows/ci.yaml/badge.svg)](https://github.com/ory/cli/actions/workflows/ci.yaml)
 [![CI end-to-end test status](https://github.com/ory/cli/actions/workflows/test-e2e.yml/badge.svg)](https://github.com/ory/cli/actions/workflows/test-e2e.yml)
 
-This is the ORY Command Line Interface (CLI).
+This is the Ory Command Line Interface (CLI).
 
 ## Unix (Linux / macOS)
 
