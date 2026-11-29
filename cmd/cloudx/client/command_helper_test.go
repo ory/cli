@@ -9,13 +9,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/mxschmitt/playwright-go"
 	"github.com/pkg/errors"
 
-	"github.com/ory/x/cmdx"
 	"github.com/ory/x/randx"
 	"github.com/ory/x/stringslice"
 
@@ -311,9 +311,18 @@ func TestCommandHelper(t *testing.T) {
 
 		require.NoError(t, authenticated.DeleteProjectAPIKey(ctx, defaultProject.Id, key.Id))
 
-		_, stdErr, err := testhelpers.Cmd(ctxWithKey).Exec(nil, "list", "identities")
-		assert.ErrorIs(t, err, cmdx.ErrNoPrintButFail)
-		assert.Contains(t, stdErr, "Access credentials are invalid")
+		// The gateway's error text depends on its configuration, so only the
+		// status code shows that the deleted key is rejected.
+		conf := cloud.NewConfiguration()
+		conf.Servers = cloud.ServerConfigurations{{URL: client.CloudAPIsURL(defaultProject.Slug + ".projects").String()}}
+		conf.AddDefaultHeader("Authorization", "Bearer "+*key.Value)
+		if name, value, ok := client.RateLimitHeader(); ok {
+			conf.AddDefaultHeader(name, value)
+		}
+		_, res, err := cloud.NewAPIClient(conf).IdentityAPI.ListIdentities(ctx).Execute()
+		require.Error(t, err)
+		require.NotNil(t, res)
+		assert.Equal(t, http.StatusUnauthorized, res.StatusCode)
 	})
 
 	t.Run("func=GetProject", func(t *testing.T) {
