@@ -12,7 +12,7 @@
 "github.com/ghodss/yaml","MIT"
 "github.com/ghodss/yaml","BSD-3-Clause"
 "gopkg.in/yaml.v2","Apache-2.0"
-"github.com/go-jose/go-jose/v3/cipher","Apache-2.0"
+"github.com/go-jose/go-jose/v4/cipher","Apache-2.0"
 "github.com/gofrs/uuid","MIT"
 "github.com/gomarkdown/markdown/ast","BSD-2-Clause"
 "github.com/hashicorp/go-cleanhttp","MPL-2.0"
