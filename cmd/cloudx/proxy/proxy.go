@@ -127,7 +127,7 @@ The JWT claims contain:
 - The ` + "`sub`" + ` field, which is set to the Ory Identity ID.
 - The ` + "`session`" + ` field, which contains the full Ory Session.
 
-The JWT is signed using the ES256 algorithm. You can fetch the public key by querying the ` + "`/ory/jwks.json`" + ` endpoint, for example:
+The JWT is signed using the ES512 algorithm. You can fetch the public key by querying the ` + "`/ory/jwks.json`" + ` endpoint, for example:
 
 http://127.0.0.1:4000/.ory/jwks.json
 
