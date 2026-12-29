@@ -5,6 +5,9 @@ package proxy
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -24,8 +27,8 @@ import (
 	"github.com/ory/cli/cmd/cloudx/client"
 	"github.com/ory/x/cmdx"
 
-	"github.com/go-jose/go-jose/v3"
-	"github.com/go-jose/go-jose/v3/jwt"
+	"github.com/go-jose/go-jose/v4"
+	"github.com/go-jose/go-jose/v4/jwt"
 	"github.com/gofrs/uuid"
 	"github.com/hashicorp/go-retryablehttp"
 	"github.com/pkg/errors"
@@ -37,7 +40,6 @@ import (
 	"github.com/ory/herodot"
 	"github.com/ory/x/corsx"
 	"github.com/ory/x/httpx"
-	"github.com/ory/x/jwksx"
 	"github.com/ory/x/proxy"
 	"github.com/ory/x/urlx"
 )
@@ -398,15 +400,17 @@ func respMiddleware(conf *config) proxy.RespMiddleware {
 }
 
 func newJWTSigner() (jose.Signer, *jose.JSONWebKeySet, error) {
-	key, err := jwksx.GenerateSigningKeys(
-		uuid.Must(uuid.NewV4()).String(),
-		"ES256",
-		0,
-	)
+	pk, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "unable to generate JSON Web Key")
 	}
-	sig, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key.Keys[0].Key}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", key.Keys[0].KeyID))
+	key := &jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{
+		Key:       pk,
+		KeyID:     uuid.Must(uuid.NewV4()).String(),
+		Algorithm: string(jose.ES512),
+		Use:       "sig",
+	}}}
+	sig, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES512, Key: key.Keys[0].Key}, (&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", key.Keys[0].KeyID))
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "unable to create signer")
 	}
@@ -455,7 +459,7 @@ func sessionToJWTMiddleware(conf *config, writer herodot.Writer, keys *jose.JSON
 			NotBefore: jwt.NewNumericDate(now),
 			IssuedAt:  jwt.NewNumericDate(now),
 			ID:        uuid.Must(uuid.NewV4()).String(),
-		}).Claims(map[string]interface{}{"session": session}).CompactSerialize()
+		}).Claims(map[string]interface{}{"session": session}).Serialize()
 		if err != nil {
 			writer.WriteError(w, r, err)
 			return
