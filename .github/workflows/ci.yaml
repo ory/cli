@@ -12,14 +12,14 @@ on:
 
 jobs:
   test-launcher:
-    name: Test npm launcher
+    name: Test npm scripts
     runs-on: ubuntu-latest
     steps:
       - uses: ory/ci/checkout@master
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm run test:launcher
+      - run: npm test
 
   test:
     name: Run tests
