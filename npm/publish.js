@@ -12,6 +12,9 @@
 // optionalDependencies on the platform packages, so that npm downloads just
 // the binary matching the consumer's platform.
 //
+// A package whose version is already on the registry is skipped, so a release
+// that failed partway can be published again with the same command.
+//
 // Usage: node npm/publish.js <version> [--dry-run]
 //   version    the release tag, with or without the leading "v"
 //   --dry-run  build and pack everything, but do not upload to npm
@@ -39,8 +42,38 @@ function run(cmd, args, opts) {
   return execFileSync(cmd, args, Object.assign({ stdio: "inherit" }, opts))
 }
 
+function platformPackageName(platform) {
+  return "@ory/cli-" + platform.os + "-" + platform.cpu
+}
+
+function isPublished(name, version) {
+  const spec = name + "@" + version
+  try {
+    const out = execFileSync("npm", ["view", spec, "version", "--json"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+    return JSON.parse(out) === version
+  } catch (err) {
+    if (npmErrorCode(err.stdout) === "E404") {
+      return false
+    }
+    throw new Error("unable to look up " + spec + " on the npm registry", {
+      cause: err,
+    })
+  }
+}
+
+function npmErrorCode(output) {
+  try {
+    return JSON.parse(output).error.code
+  } catch (_) {
+    return undefined
+  }
+}
+
 function buildPlatformPackage(platform, version) {
-  const pkgName = "@ory/cli-" + platform.os + "-" + platform.cpu
+  const pkgName = platformPackageName(platform)
   const asset = "ory_" + version + "-" + platform.assetSuffix
   const url =
     "https://github.com/ory/cli/releases/download/v" + version + "/" + asset
@@ -120,11 +153,17 @@ function main() {
   const distTag = version.includes("-") ? "next" : "latest"
 
   fs.rmSync(distDir, { recursive: true, force: true })
-  const built = platforms.map((platform) => {
+  const built = []
+  for (const platform of platforms) {
+    const name = platformPackageName(platform)
+    if (isPublished(name, version)) {
+      console.log(name + "@" + version + " is already published, skipping it")
+      continue
+    }
     const pkg = buildPlatformPackage(platform, version)
     smokeTest(pkg, platform, version)
-    return pkg
-  })
+    built.push(pkg)
+  }
 
   // Publish the platform packages before @ory/cli itself so a failure cannot
   // leave @ory/cli pointing at binary packages that do not exist.
@@ -134,10 +173,16 @@ function main() {
 
   const rootPkgPath = path.join(rootDir, "package.json")
   const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, "utf8"))
+  if (isPublished(rootPkg.name, version)) {
+    console.log(
+      rootPkg.name + "@" + version + " is already published, skipping it",
+    )
+    return
+  }
   rootPkg.version = version
   rootPkg.optionalDependencies = {}
-  for (const pkg of built) {
-    rootPkg.optionalDependencies[pkg.name] = version
+  for (const platform of platforms) {
+    rootPkg.optionalDependencies[platformPackageName(platform)] = version
   }
   fs.writeFileSync(rootPkgPath, JSON.stringify(rootPkg, null, 2) + "\n")
   publish(rootDir, distTag, dryRun)
